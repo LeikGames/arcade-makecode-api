@@ -69,6 +69,29 @@ Scores are whole numbers and **higher is better**. They are rounded down and
 capped at 999 999 999; 0 and below never make the table. On a tie the older
 score keeps its place.
 
+### `cabinet.players()`
+
+For a game that supports both singleplayer and two-player (`"players": [1, 2]`
+in the launcher's `game.json`): the mode the players picked in the launcher, `1`
+or `2`. Games with one mode don't need it.
+
+```ts
+cabinet.start({ title: "Stjernejakt" })
+if (cabinet.players() == 2) addSecondShip()
+```
+
+- Without a launcher (in the MakeCode editor, or a launcher from before player
+  modes) it is `1`.
+- The mode is fixed for the whole run, and the launcher sends the same one again
+  after every restart, so *Spill igjen* and *Start på nytt* keep it.
+- Call it in the main program, after `cabinet.start`. The launcher's answer
+  arrives a moment after the program starts, so during the first second of a
+  run `players()` waits for it (up to that second, when there is no launcher).
+  It returns at once after that, and waiting isn't allowed in event handlers
+  such as `game.onUpdate`, so read it once and keep it.
+- The start screen still starts on A from either player; it's the game that
+  decides what player 2 can do in singleplayer.
+
 ### `cabinet.wait(ms)` and `cabinet.isPaused()`
 
 `wait` is `pause()`, except that time in the pause menu doesn't count. See
@@ -161,13 +184,16 @@ and 0–9. An entry left alone for 30 seconds is confirmed as it stands.
 
 | Direction | Message | When |
 |---|---|---|
-| Game → launcher | `{"v":1,"type":"hello","ext":"0.1.0"}` | At every program start, so also after every restart. |
+| Game → launcher | `{"v":1,"type":"hello","ext":"0.2.0"}` | At every program start, so also after every restart. |
 | Game → launcher | `{"v":1,"type":"score","score":1234,"initials":"ABC","player":1}` | A score was entered in the table. One per entry. |
 | Game → launcher | `{"v":1,"type":"quit"}` | The player chose *Tilbake til spillmenyen*. |
-| Launcher → game | `{"v":1,"type":"welcome"}` | The answer to every `hello`. |
+| Launcher → game | `{"v":1,"type":"welcome","players":2}` | The answer to every `hello`. `players` is the mode the game was started in, `1` or `2`. |
 
 - *Tilbake til spillmenyen* is only offered after a `welcome` in this run.
   Nothing is remembered across a reset.
+- `players` in `welcome` is read since 0.2.0. Any other value, or none (older
+  launchers), counts as no mode, so `cabinet.players()` is `1`. Only the first
+  mode of a run counts; the launcher sends the same one on every `hello` anyway.
 - A game never sends an id. If nothing happens within 3 s of `quit`, the game
   returns to its menu.
 - The launcher ignores a game that sends more than 20 messages in 10 seconds.

@@ -1,4 +1,5 @@
 // Demo game "Stjernejakt": one or two players collect stars and dodge rocks.
+// It supports both player modes ("players": [1, 2] in the launcher's game.json).
 // It runs when this repository itself is opened as a MakeCode project.
 namespace demo {
     const Star = SpriteKind.create();
@@ -31,8 +32,7 @@ namespace demo {
     // The two cabinet calls: this one, and gameOver at the bottom.
     cabinet.start({
         title: "Stjernejakt",
-        howToPlay: "Samle stjerner og unngå steinene!\n\nStyr med spaken.\n\n"
-            + "Spiller 2 blir med ved å trykke A.",
+        howToPlay: "Samle stjerner og unngå steinene!\n\nStyr med spaken.",
         art: logoImage()
     });
 
@@ -48,13 +48,14 @@ namespace demo {
         return s;
     }
 
-    addShip(controller.player1, 50, 9);
+    // The mode picked in the launcher; 1 when played anywhere else.
+    const twoPlayers = cabinet.players() == 2;
+    addShip(controller.player1, twoPlayers ? 50 : 80, 9);
     let ship2: Sprite;
-    controller.player2.A.onEvent(ControllerButtonEvent.Pressed, () => {
-        if (ship2) return;
+    if (twoPlayers) {
         ship2 = addShip(controller.player2, 110, 7);
         info.player2.setScore(0);
-    });
+    }
 
     function drop(im: Image, kind: number, speed: number): void {
         const s = sprites.create(im, kind);
@@ -82,7 +83,7 @@ namespace demo {
     });
 
     info.onLifeZero(() => {
-        if (ship2) cabinet.gameOverVersus(info.score(), info.player2.score());
+        if (twoPlayers) cabinet.gameOverVersus(info.score(), info.player2.score());
         else cabinet.gameOver(info.score());
     });
 }
