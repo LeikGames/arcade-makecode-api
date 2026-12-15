@@ -59,6 +59,7 @@ const K = { left: 1, up: 2, right: 3, down: 4, a: 5, b: 6, menu: 7 };
 const P2 = 7;
 
 class Game {
+  /** welcome: true answers every hello, a string is the welcome's JSON, false never answers. */
   static async open({ state = {}, welcome = true, program = 'fixture' } = {}) {
     binary = binaries[program];
     const g = new Game();
@@ -86,7 +87,8 @@ class Game {
         if (e.source !== document.querySelector('iframe').contentWindow || !(d.data instanceof Uint8Array)) return;
         const m = JSON.parse(new TextDecoder().decode(d.data));
         launcherLog.push({ ...m, broadcast: d.broadcast });
-        if (m.type === 'hello' && window.welcome) toGame('arcade-launcher', '{"v":1,"type":"welcome"}');
+        if (m.type === 'hello' && window.welcome)
+          toGame('arcade-launcher', typeof window.welcome === 'string' ? window.welcome : '{"v":1,"type":"welcome"}');
       });
     }, { state: { '#scope': [...Buffer.from('cabinet-fixture')], ...state }, welcome });
     await g.page.goto(url);
@@ -110,6 +112,8 @@ class Game {
   }
   log(type) { return this.page.evaluate((t) => launcherLog.filter((m) => !t || m.type === t), type); }
   starts() { return this.page.evaluate(() => testLog.filter((m) => m.type === 'started').length); }
+  /** The players() of every start so far. */
+  modes() { return this.page.evaluate(() => testLog.filter((m) => m.type === 'started').map((m) => m.players)); }
   saved(key) {
     return this.page.evaluate((k) => {
       const v = JSON.parse(localStorage.simState)['S/' + k];
@@ -312,6 +316,32 @@ const tests = {
     eq((await h.log('quit')).length, 1, 'connected');
     await h.close();
   },
+  async 'players() is the mode in welcome, also straight after a restart that skips the title'() {
+    for (const players of [1, 2]) {
+      const g = await Game.open({ welcome: `{"v":1,"type":"welcome","players":${players}}` }); await g.begin();
+      await g.press(K.menu); await g.press(K.down); await g.press(K.a);
+      await g.until(() => testLog.filter((m) => m.type === 'started').length === 2, null, 12000);
+      eq(await g.modes(), [players, players], 'modes');
+      await g.close();
+    }
+  },
+  async 'players() is 1 without a launcher, with an old one, or with a bad mode; the first mode stays'() {
+    const cases = [
+      [false, 1], ['{"v":1,"type":"welcome"}', 1],
+      ['{"v":1,"type":"welcome","players":3}', 1], ['{"v":1,"type":"welcome","players":"2"}', 1],
+      ['{"v":1,"type":"welcome","players":1.5}', 1], ['{"v":1,"type":"welcome","players":[1,2]}', 1],
+      ['{"v":1,"type":"welcome","players":0}', 1], ['{"v":1,"type":"welcome","players":null}', 1],
+    ];
+    for (const [welcome, expected] of cases) {
+      const g = await Game.open({ welcome }); await g.begin();
+      eq(await g.modes(), [expected], 'mode for ' + welcome);
+      await g.close();
+    }
+    const g = await Game.open({ welcome: '{"v":1,"type":"welcome","players":2}' }); await g.begin();
+    await g.sendText('{"v":1,"type":"welcome","players":1}'); await sleep(200);
+    eq((await g.state()).players, 2, 'a later welcome does not change the mode');
+    await g.close();
+  },
   async 'game over: entry, message, saved table, play again'() {
     const g = await Game.open(); await g.begin();
     await g.cmd('over 1234'); await sleep(1000); await g.shot('result'); await g.passResult();
@@ -431,9 +461,9 @@ const tests = {
     await g.shot('title'); await g.press(K.right); await g.shot('title-table'); await g.press(K.right); await g.shot('title-howto');
     await g.begin(); await g.press(K.menu); await sleep(150); await g.shot('pause'); await g.close();
     const a = await Game.open({ state: { art: [1] } }); await a.shot('title-art'); await a.close();
-    const d = await Game.open({ program: 'demo' });
+    const d = await Game.open({ program: 'demo', welcome: '{"v":1,"type":"welcome","players":2}' });
     await d.shot('demo-title'); await d.press(K.left); await d.shot('demo-howto'); await d.press(K.a); await sleep(2500); await d.shot('demo-play');
-    await d.press(K.a + P2); await sleep(1500); await d.press(K.menu); await sleep(150); await d.shot('demo-pause');
+    await sleep(1500); await d.press(K.menu); await sleep(150); await d.shot('demo-pause');
     await d.close();
   },
 };

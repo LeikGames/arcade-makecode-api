@@ -24,7 +24,8 @@ function state(): any {
         systemMenu: scene.systemMenu.isVisible(),
         sprites: sprites.allOfKind(7).length,
         volume: music.volume(),
-        scores: cabinet.highScores()
+        scores: cabinet.highScores(),
+        players: cabinet.players()
     };
 }
 
@@ -57,7 +58,7 @@ if (settings.exists("nostart")) {
     let art: Image = undefined;
     if (settings.exists("art")) { art = image.create(160, 120); art.fill(6); art.fillCircle(80, 60, 40, 2); }
     cabinet.start({ art: art, title: "Ærlig Øl På", howToPlay: "Første linje er ganske lang og må brytes.\nBlåbær, rødgrøt og æøå ÆØÅ.", tableSize: 10 });
-    report({ type: "started" });
+    report({ type: "started", players: cabinet.players() });
 }
 
 scene.setBackgroundColor(6);

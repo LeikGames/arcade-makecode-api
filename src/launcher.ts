@@ -4,16 +4,33 @@
 namespace cabinet.internal.launcher {
     const CHANNEL = "arcade-launcher";
     // Keep in sync with "version" in pxt.json and the git tag.
-    const EXT_VERSION = "0.1.0";
+    const EXT_VERSION = "0.2.0";
     const MAX_MESSAGE_BYTES = 1024;
     const MAX_NESTING = 8;
+    /** How long after program start a question about the mode may wait for the welcome. */
+    const WELCOME_WAIT_MS = 1000;
 
-    // Program state, so it starts out false again after every reset.
+    // Program state, so it starts out empty again after every reset.
     let connected = false;
+    let players = 0;
+    const startedAt = control.millis();
 
     /** True once the launcher has answered this run's hello. */
     export function isConnected(): boolean {
         return connected;
+    }
+
+    /**
+     * The player mode the launcher started the game in, 1 or 2, or 0 if it
+     * didn't say. The welcome arrives a moment after the program starts, so
+     * early in a run this waits for it, briefly.
+     */
+    export function playerMode(): number {
+        if (!connected) {
+            const left = WELCOME_WAIT_MS - (control.millis() - startedAt);
+            if (left > 0) pauseUntil(() => connected, left);
+        }
+        return players;
     }
 
     export function sendScore(score: number, initials: string, player: number): void {
@@ -39,7 +56,11 @@ namespace cabinet.internal.launcher {
     function onMessage(message: Buffer): void {
         try {
             const o = parse(message);
-            if (o && o.v === 1 && o.type === "welcome") connected = true;
+            if (!o || o.v !== 1 || o.type !== "welcome") return;
+            // The mode is fixed for the whole run; launchers before player
+            // modes send no players at all.
+            if (!players && (o.players === 1 || o.players === 2)) players = o.players;
+            connected = true;
         } catch (e) {
             // Malformed: ignore.
         }

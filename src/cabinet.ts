@@ -72,6 +72,17 @@ namespace cabinet {
         ]);
     }
 
+    /**
+     * The number of players the game was started for, 1 or 2: the mode picked
+     * in the launcher. 1 when there is no launcher, or one too old to say.
+     * Only games that support both modes need this. Ask in the main program,
+     * after start(): during the first second of a run it waits for the
+     * launcher's answer, which isn't allowed in an event handler.
+     */
+    export function players(): number {
+        return internal.launcher.playerMode() || 1;
+    }
+
     /** Like pause(), but time spent in the pause menu doesn't count. */
     export function wait(ms: number): void {
         let left = ms;
